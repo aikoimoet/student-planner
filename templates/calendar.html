@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+
+{% block title %}Calendar - Student Planner{% endblock %}
+
+{% block extra_css %}
+<style>
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.5rem;
+    }
+    .calendar-day {
+        aspect-ratio: 1;
+        border-radius: 0.5rem;
+        background: white;
+        border: 1px solid #e3e6f0;
+        padding: 0.5rem;
+        cursor: pointer;
+        transition: all 0.15s;
+        min-height: 80px;
+        position: relative;
+        overflow: hidden;
+    }
+    .calendar-day:hover {
+        border-color: var(--primary-color);
+        box-shadow: 0 0.125rem 0.5rem rgba(78,115,223,0.15);
+    }
+    .calendar-day.today {
+        border-color: var(--primary-color);
+        background: linear-gradient(135deg, #f8f9ff 0%, #eef1ff 100%);
+    }
+    .calendar-day.selected {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(78,115,223,0.2);
+    }
+    .calendar-day.other-month {
+        opacity: 0.4;
+        background: #f8f9fc;
+    }
+    .day-number {
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #5a5c69;
+    }
+    .calendar-day.today .day-number {
+        color: var(--primary-color);
+        font-weight: 700;
+    }
+    .day-events {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin-top: 4px;
+    }
+    .event-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+    }
+    .event-dot.high { background: var(--danger-color); }
+    .event-dot.medium { background: var(--warning-color); }
+    .event-dot.low { background: var(--success-color); }
+    .event-dot.grade { background: var(--info-color); }
+    .event-dot.session { background: var(--secondary-color); }
+    .event-bar {
+        font-size: 0.65rem;
+        padding: 1px 4px;
+        border-radius: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+        max-width: 100%;
+    }
+    .event-bar.task-high { background: #fce4e4; color: #e74a3b; }
+    .event-bar.task-medium { background: #fff3cd; color: #856404; }
+    .event-bar.task-low { background: #d4edda; color: #155724; }
+    .event-bar.grade { background: #d1ecf1; color: #0c5460; }
+    .event-bar.session { background: #e2e3e5; color: #383d41; }
+    .weekday-header {
+        text-align: center;
+        font-weight: 700;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        color: #858796;
+        padding: 0.5rem;
+    }
+    .calendar-nav-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: none;
+        background: white;
+        color: var(--primary-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075);
+        transition: all 0.15s;
+    }
+    .calendar-nav-btn:hover {
+        background: var(--primary-color);
+        color: white;
+    }
+    @media (max-width: 767.98px) {
+        .calendar-day {
+            min-height: 50px;
+            padding: 0.25rem;
+        }
+        .event-bar {
+            display: none;
+        }
+        .event-dot {
+            width: 5px;
+            height: 5px;
+        }
+        .day-number {
+            font-size: 0.75rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1">Calendar</h1>
+        <p class="text-muted mb-0">Plan and track your schedule</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <button class="calendar-nav-btn" id="prevMonth" title="Previous month">
+            <i class="bi bi-chevron-left"></i>
+        </button>
+        <h4 class="mb-0 mx-2" id="monthYear" style="min-width: 180px; text-align: center;"></h4>
+        <button class="calendar-nav-btn" id="nextMonth" title="Next month">
+            <i class="bi bi-chevron-right"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-primary ms-2" id="todayBtn">Today</button>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Calendar -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <div class="calendar-grid mb-2">
+                    <div class="weekday-header">Sun</div>
+                    <div class="weekday-header">Mon</div>
+                    <div class="weekday-header">Tue</div>
+                    <div class="weekday-header">Wed</div>
+                    <div class="weekday-header">Thu</div>
+                    <div class="weekday-header">Fri</div>
+                    <div class="weekday-header">Sat</div>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="card mt-3">
+            <div class="card-body py-2">
+                <div class="d-flex flex-wrap gap-3 small">
+                    <span class="d-flex align-items-center gap-1"><span class="event-dot high"></span> High Priority Task</span>
+                    <span class="d-flex align-items-center gap-1"><span class="event-dot medium"></span> Medium Priority Task</span>
+                    <span class="d-flex align-items-center gap-1"><span class="event-dot low"></span> Low Priority Task</span>
+                    <span class="d-flex align-items-center gap-1"><span class="event-dot grade"></span> Grade</span>
+                    <span class="d-flex align-items-center gap-1"><span class="event-dot session"></span> Study Session</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Side Panel -->
+    <div class="col-lg-4">
+        <!-- Selected Date Info -->
+        <div class="card mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary" id="selectedDateTitle">Select a date</h6>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#quickAddModal" id="quickAddBtn" disabled>
+                    <i class="bi bi-plus-lg"></i>
+                </button>
+            </div>
+            <div class="card-body" id="dayDetails">
+                <p class="text-muted text-center py-3 mb-0">Click a day to see what's planned.</p>
+            </div>
+        </div>
+
+        <!-- Upcoming Tasks -->
+        <div class="card">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Upcoming Tasks</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush" id="upcomingList">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Add Task Modal -->
+<div class="modal fade" id="quickAddModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Task</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('calendar.add_task_from_calendar') }}">
+                <div class="modal-body">
+                    <input type="hidden" id="quickDate" name="due_date">
+                    <div class="mb-3">
+                        <label for="quickTitle" class="form-label">Title *</label>
+                        <input type="text" class="form-control" id="quickTitle" name="title" required placeholder="e.g., Math Homework">
+                    </div>
+                    <div class="mb-3">
+                        <label for="quickSubject" class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="quickSubject" name="subject" placeholder="e.g., Mathematics">
+                    </div>
+                    <div class="mb-3">
+                        <label for="quickPriority" class="form-label">Priority</label>
+                        <select class="form-select" id="quickPriority" name="priority">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script id="calendar-data" type="application/json">
+{
+    "tasks": {{ tasks_json | safe }},
+    "grades": {{ grades_json | safe }},
+    "sessions": {{ sessions_json | safe }}
+}
+</script>
+<script>
+(function() {
+    const dataEl = document.getElementById('calendar-data');
+    const calData = JSON.parse(dataEl.textContent);
+    const tasks = calData.tasks;
+    const grades = calData.grades;
+    const sessions = calData.sessions;
+
+    let currentDate = new Date();
+    let selectedDateStr = null;
+
+    const monthNames = ['January','February','March','April','May','June',
+                        'July','August','September','October','November','December'];
+
+    function formatDateStr(d) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth()+1).padStart(2,'0');
+        const dd = String(d.getDate()).padStart(2,'0');
+        return yyyy + '-' + mm + '-' + dd;
+    }
+
+    function getEventsForDate(dateStr) {
+        const dayTasks = tasks.filter(t => t.due_date === dateStr);
+        const dayGrades = grades.filter(g => g.date === dateStr);
+        const daySessions = sessions.filter(s => s.date === dateStr);
+        return { tasks: dayTasks, grades: dayGrades, sessions: daySessions };
+    }
+
+    function renderCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+        document.getElementById('monthYear').textContent = monthNames[month] + ' ' + year;
+
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+        const startDayOfWeek = firstDay.getDay(); // 0=Sun
+        const daysInMonth = lastDay.getDate();
+
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+
+        // Previous month filler days
+        const prevMonthLastDay = new Date(year, month, 0).getDate();
+        for (let i = startDayOfWeek - 1; i >= 0; i--) {
+            const dayNum = prevMonthLastDay - i;
+            const cell = document.createElement('div');
+            cell.className = 'calendar-day other-month';
+            cell.innerHTML = '<div class="day-number">' + dayNum + '</div>';
+            grid.appendChild(cell);
+        }
+
+        const todayStr = formatDateStr(new Date());
+
+        // Current month days
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr = year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+            const events = getEventsForDate(dateStr);
+            const cell = document.createElement('div');
+            cell.className = 'calendar-day';
+            if (dateStr === todayStr) cell.classList.add('today');
+            if (dateStr === selectedDateStr) cell.classList.add('selected');
+
+            let html = '<div class="day-number">' + day + '</div>';
+
+            // Event bars (desktop)
+            events.tasks.slice(0, 2).forEach(t => {
+                const cls = t.priority === 'high' ? 'task-high' : t.priority === 'medium' ? 'task-medium' : 'task-low';
+                html += '<div class="event-bar ' + cls + '">' + t.title + '</div>';
+            });
+            if (events.tasks.length > 2) {
+                html += '<div class="event-bar" style="background:#f8f9fc;color:#858796;">+' + (events.tasks.length - 2) + ' more</div>';
+            }
+
+            // Event dots (mobile + overflow indicator)
+            let dotsHtml = '<div class="day-events">';
+            events.tasks.forEach(t => {
+                const cls = t.priority === 'high' ? 'high' : t.priority === 'medium' ? 'medium' : 'low';
+                dotsHtml += '<span class="event-dot ' + cls + '"></span>';
+            });
+            events.grades.forEach(() => { dotsHtml += '<span class="event-dot grade"></span>'; });
+            events.sessions.forEach(() => { dotsHtml += '<span class="event-dot session"></span>'; });
+            dotsHtml += '</div>';
+            html += dotsHtml;
+
+            cell.innerHTML = html;
+            cell.addEventListener('click', function() {
+                selectedDateStr = dateStr;
+                renderCalendar();
+                showDayDetails(dateStr);
+            });
+            grid.appendChild(cell);
+        }
+
+        // Next month filler days
+        const totalCells = startDayOfWeek + daysInMonth;
+        const remaining = (7 - (totalCells % 7)) % 7;
+        for (let i = 1; i <= remaining; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'calendar-day other-month';
+            cell.innerHTML = '<div class="day-number">' + i + '</div>';
+            grid.appendChild(cell);
+        }
+    }
+
+    function showDayDetails(dateStr) {
+        const d = new Date(dateStr + 'T00:00:00');
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('selectedDateTitle').textContent = d.toLocaleDateString('en-US', options);
+        document.getElementById('quickDate').value = dateStr;
+        document.getElementById('quickAddBtn').disabled = false;
+
+        const events = getEventsForDate(dateStr);
+        const container = document.getElementById('dayDetails');
+
+        let html = '';
+
+        if (events.tasks.length === 0 && events.grades.length === 0 && events.sessions.length === 0) {
+            html = '<p class="text-muted text-center py-3 mb-0">No events for this day.</p>';
+        } else {
+            // Tasks
+            if (events.tasks.length > 0) {
+                html += '<h6 class="text-xs font-weight-bold text-primary text-uppercase mb-2">Tasks</h6>';
+                html += '<div class="list-group list-group-flush mb-3">';
+                events.tasks.forEach(t => {
+                    const badgeColor = t.priority === 'high' ? 'danger' : t.priority === 'medium' ? 'warning' : 'success';
+                    const statusColor = t.status === 'completed' ? 'success' : t.status === 'in_progress' ? 'info' : 'secondary';
+                    html += '<div class="list-group-item px-0 py-2">';
+                    html += '<div class="d-flex justify-content-between align-items-start">';
+                    html += '<div>';
+                    html += '<div class="fw-semibold">' + t.title + '</div>';
+                    html += '<small class="text-muted">' + (t.subject || '-') + '</small>';
+                    html += '</div>';
+                    html += '<div class="text-end">';
+                    html += '<span class="badge bg-' + badgeColor + '">' + t.priority + '</span>';
+                    html += '<div class="mt-1"><span class="badge bg-' + statusColor + '">' + t.status.replace('_',' ') + '</span></div>';
+                    html += '</div>';
+                    html += '</div>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            // Grades
+            if (events.grades.length > 0) {
+                html += '<h6 class="text-xs font-weight-bold text-info text-uppercase mb-2">Grades</h6>';
+                html += '<div class="list-group list-group-flush mb-3">';
+                events.grades.forEach(g => {
+                    html += '<div class="list-group-item px-0 py-2">';
+                    html += '<div class="d-flex justify-content-between align-items-center">';
+                    html += '<div><div class="fw-semibold">' + g.title + '</div><small class="text-muted">' + g.subject + '</small></div>';
+                    html += '<span class="badge bg-info">' + g.percentage + '%</span>';
+                    html += '</div>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+
+            // Study Sessions
+            if (events.sessions.length > 0) {
+                html += '<h6 class="text-xs font-weight-bold text-secondary text-uppercase mb-2">Study Sessions</h6>';
+                html += '<div class="list-group list-group-flush">';
+                events.sessions.forEach(s => {
+                    const hours = Math.floor(s.duration / 60);
+                    const mins = s.duration % 60;
+                    const timeStr = hours > 0 ? hours + 'h ' + mins + 'm' : mins + ' min';
+                    html += '<div class="list-group-item px-0 py-2">';
+                    html += '<div class="d-flex justify-content-between align-items-center">';
+                    html += '<div><div class="fw-semibold">' + s.subject + '</div></div>';
+                    html += '<span class="badge bg-secondary"><i class="bi bi-clock me-1"></i>' + timeStr + '</span>';
+                    html += '</div>';
+                    html += '</div>';
+                });
+                html += '</div>';
+            }
+        }
+
+        container.innerHTML = html;
+    }
+
+    function renderUpcoming() {
+        const today = formatDateStr(new Date());
+        const upcomingTasks = tasks
+            .filter(t => t.due_date >= today)
+            .sort((a, b) => a.due_date.localeCompare(b.due_date))
+            .slice(0, 5);
+
+        const list = document.getElementById('upcomingList');
+        if (upcomingTasks.length === 0) {
+            list.innerHTML = '<div class="list-group-item text-center text-muted py-3">No upcoming tasks</div>';
+            return;
+        }
+
+        let html = '';
+        upcomingTasks.forEach(t => {
+            const badgeColor = t.priority === 'high' ? 'danger' : t.priority === 'medium' ? 'warning' : 'success';
+            const daysLeft = Math.ceil((new Date(t.due_date) - new Date()) / (1000*60*60*24));
+            const daysText = daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : daysLeft + ' days left';
+            html += '<div class="list-group-item px-3 py-2">';
+            html += '<div class="d-flex justify-content-between align-items-center">';
+            html += '<div class="text-truncate me-2"><span class="fw-semibold">' + t.title + '</span></div>';
+            html += '<span class="badge bg-' + badgeColor + '">' + t.priority + '</span>';
+            html += '</div>';
+            html += '<small class="text-muted">' + daysText + ' &middot; ' + t.due_date + '</small>';
+            html += '</div>';
+        });
+        list.innerHTML = html;
+    }
+
+    document.getElementById('prevMonth').addEventListener('click', function() {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        renderCalendar();
+    });
+    document.getElementById('nextMonth').addEventListener('click', function() {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        renderCalendar();
+    });
+    document.getElementById('todayBtn').addEventListener('click', function() {
+        currentDate = new Date();
+        selectedDateStr = formatDateStr(new Date());
+        renderCalendar();
+        showDayDetails(selectedDateStr);
+    });
+
+    renderCalendar();
+    renderUpcoming();
+
+    // Auto-select today
+    selectedDateStr = formatDateStr(new Date());
+    renderCalendar();
+    showDayDetails(selectedDateStr);
+})();
+</script>
+{% endblock %}
+

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard - Student Planner{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Leaderboard</h1>
+        <p class="text-muted mb-0">See how you rank among fellow students.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary"><i class="bi bi-trophy me-2"></i>Global Rankings</h6>
+        <span class="badge bg-secondary">{{ ranked|length }} students</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Rank</th>
+                        <th>Student</th>
+                        <th>Score</th>
+                        <th>Streak</th>
+                        <th>Tasks</th>
+                        <th>Study Hours</th>
+                        <th>Avg Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in ranked %}
+                    <tr class="{{ 'table-primary' if entry.user.id == current_user.id else '' }}">
+                        <td class="ps-4">
+                            {% if entry.rank == 1 %}
+                                <span class="badge bg-warning text-dark"><i class="bi bi-trophy-fill me-1"></i>1</span>
+                            {% elif entry.rank == 2 %}
+                                <span class="badge bg-secondary"><i class="bi bi-trophy-fill me-1"></i>2</span>
+                            {% elif entry.rank == 3 %}
+                                <span class="badge bg-danger"><i class="bi bi-trophy-fill me-1"></i>3</span>
+                            {% else %}
+                                <span class="text-muted">#{{ entry.rank }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width:32px;height:32px;">
+                                    <i class="bi bi-person-fill"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold">{{ entry.user.username }}</div>
+                                    {% if entry.user.id == current_user.id %}
+                                        <small class="text-primary">You</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-primary">{{ entry.score }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-danger">{{ entry.stats.current_streak }}d</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-success">{{ entry.stats.completed_tasks }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-info">{{ entry.stats.total_study_hours }}h</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ entry.stats.avg_grade }}%</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Ranking Formula -->
+<div class="card mt-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="m-0 font-weight-bold text-primary">How Rankings Work</h6>
+    </div>
+    <div class="card-body">
+        <p class="mb-2">Your rank score is calculated from:</p>
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item px-0"><i class="bi bi-clock-history text-info me-2"></i>Study Hours &times; 10</li>
+            <li class="list-group-item px-0"><i class="bi bi-check-circle text-success me-2"></i>Completed Tasks &times; 5</li>
+            <li class="list-group-item px-0"><i class="bi bi-fire text-danger me-2"></i>Current Streak &times; 50</li>
+            <li class="list-group-item px-0"><i class="bi bi-journal-check text-secondary me-2"></i>Average Grade &times; 2</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+

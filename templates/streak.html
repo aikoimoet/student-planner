@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Study Streak - Student Planner{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Study Streak</h1>
+        <p class="text-muted mb-0">Keep the momentum going!</p>
+    </div>
+</div>
+
+<!-- Streak Stats -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card stat-card danger h-100">
+            <div class="card-body text-center">
+                <div class="text-danger opacity-50 mb-2">
+                    <i class="bi bi-fire display-4"></i>
+                </div>
+                <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Current Streak</div>
+                <div class="h1 mb-0 font-weight-bold">{{ current_streak }}</div>
+                <small class="text-muted">days</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card stat-card warning h-100">
+            <div class="card-body text-center">
+                <div class="text-warning opacity-50 mb-2">
+                    <i class="bi bi-lightning display-4"></i>
+                </div>
+                <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">Best Streak</div>
+                <div class="h1 mb-0 font-weight-bold">{{ best_streak }}</div>
+                <small class="text-muted">days</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card stat-card info h-100">
+            <div class="card-body text-center">
+                <div class="text-info opacity-50 mb-2">
+                    <i class="bi bi-clock-history display-4"></i>
+                </div>
+                <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Total Study Time</div>
+                <div class="h1 mb-0 font-weight-bold">{{ total_hours }}</div>
+                <small class="text-muted">hours</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Weekly Chart -->
+<div class="card mb-4">
+    <div class="card-header bg-white py-3">
+        <h6 class="m-0 font-weight-bold text-primary">This Week's Study Hours</h6>
+    </div>
+    <div class="card-body chart-container">
+        <div id="weeklyChart" style="width:100%;"></div>
+    </div>
+</div>
+
+<!-- Recent Sessions -->
+<div class="card">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold text-primary">Recent Study Sessions</h6>
+        <a href="{{ url_for('study.study_log') }}" class="btn btn-sm btn-primary">View All</a>
+    </div>
+    <div class="card-body">
+        {% if recent_sessions %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Subject</th>
+                        <th>Duration</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in recent_sessions %}
+                    <tr>
+                        <td>{{ s.date.strftime('%b %d, %Y') }}</td>
+                        <td><span class="badge bg-secondary">{{ s.subject }}</span></td>
+                        <td>{{ s.duration }} min</td>
+                        <td class="text-muted">{{ s.notes or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+            <i class="bi bi-clock-history display-4"></i>
+            <p class="mt-2">No study sessions yet. <a href="{{ url_for('study.study_log') }}">Log your first session!</a></p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script id="streak-data" type="application/json">
+{
+    "labels": {{ labels | tojson | safe }},
+    "data": {{ data | tojson | safe }}
+}
+</script>
+<script>
+    (function() {
+        var el = document.getElementById('streak-data');
+        var chartData = JSON.parse(el.textContent);
+
+        var trace = {
+            x: chartData.labels,
+            y: chartData.data,
+            type: 'bar',
+            marker: { color: '#4e73df' }
+        };
+
+        var layout = {
+            title: 'Study Hours (Last 7 Days)',
+            xaxis: { title: 'Day' },
+            yaxis: { title: 'Hours' },
+            autosize: true,
+            margin: { l: 40, r: 20, t: 50, b: 40 },
+            paper_bgcolor: 'rgba(0,0,0,0)',
+            plot_bgcolor: 'rgba(0,0,0,0)'
+        };
+
+        Plotly.newPlot('weeklyChart', [trace], layout, {responsive: true});
+    })();
+</script>
+{% endblock %}
+

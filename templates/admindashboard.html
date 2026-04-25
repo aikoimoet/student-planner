@@ -1,0 +1,384 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Admin Dashboard - Student Planner{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800"><i class="bi bi-speedometer2 me-2"></i>Admin Dashboard</h2>
+    <span class="badge bg-primary badge-admin"><i class="bi bi-shield-check me-1"></i>Administrator</span>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="stat-icon primary me-3">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+                <div>
+                    <h6 class="text-muted mb-1">Total Users</h6>
+                    <h3 class="mb-0">{{ total_users }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="stat-icon success me-3">
+                    <i class="bi bi-list-task"></i>
+                </div>
+                <div>
+                    <h6 class="text-muted mb-1">Total Tasks</h6>
+                    <h3 class="mb-0">{{ total_tasks }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="stat-icon info me-3">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div>
+                    <h6 class="text-muted mb-1">Study Hours</h6>
+                    <h3 class="mb-0">{{ total_study_hours }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card stat-card h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="stat-icon warning me-3">
+                    <i class="bi bi-journal-check"></i>
+                </div>
+                <div>
+                    <h6 class="text-muted mb-1">Total Grades</h6>
+                    <h3 class="mb-0">{{ total_grades }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="card table-card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Tasks by Status</h6>
+            </div>
+            <div class="card-body">
+                <div id="pieChart" class="chart-container" data-pie='{{ pie_chart_json | safe }}'></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card table-card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>User Registrations (14 Days)</h6>
+            </div>
+            <div class="card-body">
+                <div id="lineChart" class="chart-container" data-line='{{ line_chart_json | safe }}'></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Signups & User Management -->
+<div class="row g-3">
+    <!-- Recent Signups -->
+    <div class="col-lg-4">
+        <div class="card table-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="bi bi-person-plus-fill me-2 text-success"></i>Recent Signups</h6>
+                <span class="badge bg-success badge-admin">{{ recent_users|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for u in recent_users %}
+                    <div class="list-group-item recent-user-item">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-shrink-0">
+                                <div class="stat-icon primary" style="width:36px;height:36px;font-size:1rem;">
+                                    <i class="bi bi-person-fill"></i>
+                                </div>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <h6 class="mb-0">{{ u.username }}</h6>
+                                <small class="text-muted">{{ u.email }}</small>
+                            </div>
+                            <small class="text-muted">{{ u.created_at.strftime('%b %d') }}</small>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="list-group-item text-center py-4 text-muted">
+                        <i class="bi bi-inbox fs-2 mb-2 d-block"></i>
+                        No recent signups
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Management -->
+    <div class="col-lg-8" id="usersSection">
+        <div class="card table-card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h6 class="mb-0"><i class="bi bi-people-fill me-2 text-primary"></i>User Management</h6>
+                <div class="search-box">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control" id="userSearch" placeholder="Search users..." onkeyup="filterUsers()">
+                    </div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover user-table mb-0" id="usersTable">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>User</th>
+                                <th>Tasks</th>
+                                <th>Study</th>
+                                <th>Joined</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ud in users_data %}
+                            <tr data-username="{{ ud.user.username|lower }}" data-email="{{ ud.user.email|lower }}">
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="flex-shrink-0">
+                                            <div class="stat-icon primary" style="width:32px;height:32px;font-size:0.875rem;">
+                                                <i class="bi bi-person-fill"></i>
+                                            </div>
+                                        </div>
+                                        <div class="flex-grow-1 ms-2">
+                                            <div class="fw-semibold">{{ ud.user.username }}</div>
+                                            <small class="text-muted">{{ ud.user.email }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-primary badge-admin">{{ ud.stats.total_tasks }}</span>
+                                    <small class="text-muted d-block">{{ ud.stats.completed_tasks }} done</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info badge-admin">{{ ud.stats.total_study_hours }}h</span>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ ud.user.created_at.strftime('%b %d, %Y') }}</small>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-primary btn-action me-1 btn-edit-user"
+                                        data-user-id="{{ ud.user.id }}"
+                                        data-username="{{ ud.user.username }}"
+                                        data-email="{{ ud.user.email }}">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <button class="btn btn-outline-warning btn-action me-1 btn-reset-password"
+                                        data-user-id="{{ ud.user.id }}"
+                                        data-username="{{ ud.user.username }}">
+                                        <i class="bi bi-key-fill"></i>
+                                    </button>
+                                    {% if ud.user.id != current_user.id %}
+                                    <button class="btn btn-outline-danger btn-action btn-delete-user"
+                                        data-user-id="{{ ud.user.id }}"
+                                        data-username="{{ ud.user.username }}">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-inbox fs-2 mb-2 d-block"></i>
+                                    No users found
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editUserForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editUsername" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="editUsername" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editEmail" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="editEmail" name="email" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-key-fill me-2"></i>Reset Password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="resetPasswordForm">
+                <div class="modal-body">
+                    <p class="text-muted">Reset password for <strong id="resetUserName"></strong></p>
+                    <div class="mb-3">
+                        <label for="newPassword" class="form-label">New Password</label>
+                        <input type="password" class="form-control" id="newPassword" name="new_password" required minlength="6">
+                        <div class="form-text">Minimum 6 characters</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning text-white"><i class="bi bi-check-lg me-1"></i>Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete User Modal -->
+<div class="modal fade" id="deleteUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="deleteUserForm">
+                <div class="modal-body">
+                    <p>Are you sure you want to delete <strong id="deleteUserName"></strong>?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-circle-fill me-2"></i>This will permanently delete the user and all their data (tasks, grades, study sessions, friendships).
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-trash-fill me-1"></i>Delete User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Search users
+    function filterUsers() {
+        const query = document.getElementById('userSearch').value.toLowerCase();
+        const rows = document.querySelectorAll('#usersTable tbody tr');
+        rows.forEach(function(row) {
+            const username = row.getAttribute('data-username') || '';
+            const email = row.getAttribute('data-email') || '';
+            if (username.includes(query) || email.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+
+    // Scroll to users section
+    function scrollToUsers() {
+        const el = document.getElementById('usersSection');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // Modals
+    const editModal = new bootstrap.Modal(document.getElementById('editUserModal'));
+    const passwordModal = new bootstrap.Modal(document.getElementById('resetPasswordModal'));
+    const deleteModal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+
+    function openEditModal(userId, username, email) {
+        document.getElementById('editUsername').value = username;
+        document.getElementById('editEmail').value = email;
+document.getElementById('editUserForm').action = "{{ url_for('admin.admin_update_user', user_id=0) }}".replace('/0', '/' + userId);
+        editModal.show();
+    }
+
+    function openPasswordModal(userId, username) {
+        document.getElementById('resetUserName').textContent = username;
+document.getElementById('resetPasswordForm').action = "{{ url_for('admin.admin_reset_password', user_id=0) }}".replace('/0', '/' + userId);
+        document.getElementById('newPassword').value = '';
+        passwordModal.show();
+    }
+
+    function openDeleteModal(userId, username) {
+        document.getElementById('deleteUserName').textContent = username;
+document.getElementById('deleteUserForm').action = "{{ url_for('admin.admin_delete_user', user_id=0) }}".replace('/0', '/' + userId);
+        deleteModal.show();
+    }
+
+    // Event delegation for user action buttons
+    document.getElementById('usersTable').addEventListener('click', function(e) {
+        var btn = e.target.closest('.btn-edit-user, .btn-reset-password, .btn-delete-user');
+        if (!btn) return;
+
+        var userId = btn.getAttribute('data-user-id');
+        var username = btn.getAttribute('data-username');
+
+        if (btn.classList.contains('btn-edit-user')) {
+            var email = btn.getAttribute('data-email');
+            openEditModal(userId, username, email);
+        } else if (btn.classList.contains('btn-reset-password')) {
+            openPasswordModal(userId, username);
+        } else if (btn.classList.contains('btn-delete-user')) {
+            openDeleteModal(userId, username);
+        }
+    });
+
+    // Charts
+    var pieChartEl = document.getElementById('pieChart');
+    if (pieChartEl) {
+        var pieData = pieChartEl.getAttribute('data-pie');
+        if (pieData) {
+            try {
+                var pieChartData = JSON.parse(pieData);
+                Plotly.newPlot('pieChart', pieChartData.data, pieChartData.layout, {responsive: true});
+            } catch (e) {}
+        }
+    }
+
+    var lineChartEl = document.getElementById('lineChart');
+    if (lineChartEl) {
+        var lineData = lineChartEl.getAttribute('data-line');
+        if (lineData) {
+            try {
+                var lineChartData = JSON.parse(lineData);
+                Plotly.newPlot('lineChart', lineChartData.data, lineChartData.layout, {responsive: true});
+            } catch (e) {}
+        }
+    }
+</script>
+{% endblock %}
+

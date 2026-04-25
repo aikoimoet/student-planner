@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4e73df">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+    <title>{% block title %}Student Planner{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #4e73df;
+            --secondary-color: #858796;
+            --success-color: #1cc88a;
+            --info-color: #36b9cc;
+            --warning-color: #f6c23e;
+            --danger-color: #e74a3b;
+        }
+        html, body {
+            background-color: #f8f9fc;
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow-x: hidden;
+            height: 100%;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(180deg, var(--primary-color) 0%, #224abe 100%);
+            color: white;
+            transition: transform 0.3s ease-in-out;
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.8);
+            padding: 0.75rem 1rem;
+            margin: 0.25rem 0;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            color: white;
+            background: rgba(255,255,255,0.15);
+        }
+        .card {
+            border: none;
+            border-radius: 0.75rem;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
+        }
+        .stat-card {
+            border-left: 4px solid;
+        }
+        .stat-card.primary { border-color: var(--primary-color); }
+        .stat-card.success { border-color: var(--success-color); }
+        .stat-card.info { border-color: var(--info-color); }
+        .stat-card.warning { border-color: var(--warning-color); }
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        .priority-high { color: var(--danger-color); }
+        .priority-medium { color: var(--warning-color); }
+        .priority-low { color: var(--success-color); }
+        .chart-container {
+            min-height: 300px;
+            width: 100%;
+        }
+        .task-item {
+            transition: all 0.2s;
+        }
+        .task-item:hover {
+            transform: translateX(5px);
+        }
+        .navbar {
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.1);
+        }
+        .top-navbar {
+            background: linear-gradient(90deg, var(--primary-color) 0%, #224abe 100%);
+        }
+        .top-navbar .navbar-brand,
+        .top-navbar .btn-link {
+            color: white;
+        }
+        .top-navbar .btn-link:hover {
+            color: rgba(255,255,255,0.8);
+        }
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1020;
+        }
+        .sidebar-overlay.show { display: block; }
+
+        @media (max-width: 767.98px) {
+            .sidebar {
+                position: fixed;
+                top: 0; left: 0;
+                z-index: 1030;
+                width: 260px;
+                transform: translateX(-100%);
+            }
+            .sidebar.show { transform: translateX(0); }
+            .main-content { padding-left: 1rem !important; padding-right: 1rem !important; }
+            .chart-container { min-height: 250px; }
+        }
+        @media (min-width: 768px) {
+            .sidebar-overlay { display: none !important; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <!-- Mobile top navbar -->
+    <nav class="navbar top-navbar d-md-none sticky-top">
+        <div class="container-fluid">
+            <button class="btn btn-link text-decoration-none" type="button" id="sidebarToggle">
+                <i class="bi bi-list fs-4"></i>
+            </button>
+            <span class="navbar-brand mb-0 h5">
+                <i class="bi bi-journal-bookmark-fill me-1"></i>Planner
+            </span>
+            <div class="dropdown">
+                <button class="btn btn-link text-decoration-none dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    <i class="bi bi-person-circle fs-5"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><span class="dropdown-item-text text-muted">{{ current_user.username }}</span></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 d-md-block sidebar collapse p-3" id="sidebarMenu">
+                <div class="d-flex justify-content-between align-items-center d-md-none mb-3">
+                    <h4 class="mb-0"><i class="bi bi-journal-bookmark-fill me-2"></i>Planner</h4>
+                    <button type="button" class="btn btn-link text-white text-decoration-none" id="sidebarClose">
+                        <i class="bi bi-x-lg fs-5"></i>
+                    </button>
+                </div>
+                <div class="text-center mb-4 d-none d-md-block">
+                    <h4><i class="bi bi-journal-bookmark-fill me-2"></i>Planner</h4>
+                    <small class="text-white-50">Student Edition</small>
+                </div>
+                <nav class="nav flex-column">
+                    <a class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}">
+                        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'tasks.tasks' %}active{% endif %}" href="{{ url_for('tasks.tasks') }}">
+                        <i class="bi bi-list-task me-2"></i>Tasks
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'study.study_log' %}active{% endif %}" href="{{ url_for('study.study_log') }}">
+                        <i class="bi bi-clock-history me-2"></i>Study Log
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'grades.grades' %}active{% endif %}" href="{{ url_for('grades.grades') }}">
+                        <i class="bi bi-journal-check me-2"></i>Grades
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'calendar.calendar' %}active{% endif %}" href="{{ url_for('calendar.calendar') }}">
+                        <i class="bi bi-calendar3 me-2"></i>Calendar
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'leaderboard.streak' %}active{% endif %}" href="{{ url_for('leaderboard.streak') }}">
+                        <i class="bi bi-fire me-2"></i>Streak
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'friends.friends' %}active{% endif %}" href="{{ url_for('friends.friends') }}">
+                        <i class="bi bi-people me-2"></i>Friends
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'leaderboard.leaderboard' %}active{% endif %}" href="{{ url_for('leaderboard.leaderboard') }}">
+                        <i class="bi bi-trophy me-2"></i>Leaderboard
+                    </a>
+                    <a class="nav-link {% if request.endpoint == 'profile.profile' %}active{% endif %}" href="{{ url_for('profile.profile') }}">
+                        <i class="bi bi-person-circle me-2"></i>Profile
+                    </a>
+                    <hr class="border-light my-3">
+                    <a class="nav-link d-md-none" href="{{ url_for('auth.logout') }}">
+                        <i class="bi bi-box-arrow-right me-2"></i>Logout
+                    </a>
+                    <a class="nav-link d-none d-md-block" href="{{ url_for('auth.logout') }}">
+                        <i class="bi bi-box-arrow-right me-2"></i>Logout
+                    </a>
+                </nav>
+                <div class="mt-auto pt-5 d-none d-md-block">
+                    <small class="text-white-50">
+                        <i class="bi bi-person-circle me-1"></i> {{ current_user.username }}
+                    </small>
+                </div>
+            </div>
+
+            <!-- Main content -->
+            <div class="col-md-9 col-lg-10 ms-sm-auto px-md-4 py-4 main-content">
+                <!-- Flash messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block auth_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/sw.js').then(function(registration) {
+                console.log('SW registered: ', registration.scope);
+            }).catch(function(error) {
+                console.log('SW registration failed: ', error);
+            });
+        }
+    </script>
+    <script>
+        (function() {
+            const sidebar = document.getElementById('sidebarMenu');
+            const overlay = document.getElementById('sidebarOverlay');
+            const toggleBtn = document.getElementById('sidebarToggle');
+            const closeBtn = document.getElementById('sidebarClose');
+
+            function openSidebar() {
+                if (sidebar) sidebar.classList.add('show');
+                if (overlay) overlay.classList.add('show');
+            }
+            function closeSidebar() {
+                if (sidebar) sidebar.classList.remove('show');
+                if (overlay) overlay.classList.remove('show');
+            }
+
+            if (toggleBtn) toggleBtn.addEventListener('click', openSidebar);
+            if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+            if (overlay) overlay.addEventListener('click', closeSidebar);
+
+            // Close sidebar when a nav link is clicked on mobile
+            document.querySelectorAll('.sidebar .nav-link').forEach(function(link) {
+                link.addEventListener('click', function() {
+                    if (window.innerWidth < 768) closeSidebar();
+                });
+            });
+        })();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+

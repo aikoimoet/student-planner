@@ -1,0 +1,230 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Admin Profile - Student Planner{% endblock %}
+
+{% block extra_css %}
+<style>
+.study-dot {
+    width: 22px;
+    height: 22px;
+}
+.study-dot.studied {
+    background-color: #1cc88a;
+}
+.study-dot.rest {
+    background-color: #e3e6f0;
+}
+.legend-dot {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+    border-radius: inherit;
+}
+.legend-dot.studied {
+    background-color: #1cc88a;
+}
+.legend-dot.rest {
+    background-color: #e3e6f0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Profile Header -->
+<div class="row mb-4 align-items-center">
+    <div class="col-md-auto text-center text-md-start mb-3 mb-md-0">
+        {% if user.profile_photo %}
+        <img src="{{ url_for('static', filename='uploads/' ~ user.profile_photo) }}" alt="Profile" class="rounded-circle" style="width:100px;height:100px;object-fit:cover;">
+        {% else %}
+        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" style="width:100px;height:100px;font-size:2.5rem;">
+            {{ user.username[0]|upper }}
+        </div>
+        {% endif %}
+    </div>
+    <div class="col-md">
+        <h1 class="h3 mb-1">{{ user.username }}'s Profile</h1>
+        <p class="text-muted mb-1">Member since {{ user.created_at.strftime('%b %d, %Y') }}</p>
+        {% if user.class_grade %}<span class="badge bg-info me-1">{{ user.class_grade }}</span>{% endif %}
+        {% if user.date_of_birth %}<span class="badge bg-secondary">{{ user.date_of_birth.strftime('%b %d, %Y') }}</span>{% endif %}
+    </div>
+    <div class="col-md-auto text-center text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('profile.edit_profile') }}" class="btn btn-primary btn-sm mb-1"><i class="bi bi-pencil me-1"></i>Edit Profile</a>
+        <a href="{{ url_for('admin.admin_dashboard') }}" class="btn btn-outline-secondary btn-sm mb-1">Back to Dashboard</a>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stat-card primary h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">Rank Score</div>
+                        <div class="h3 mb-0 font-weight-bold">{{ score }}</div>
+                    </div>
+                    <div class="text-primary opacity-50">
+                        <i class="bi bi-trophy display-6"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stat-card danger h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">Current Streak</div>
+                        <div class="h3 mb-0 font-weight-bold">{{ stats.current_streak }} days</div>
+                    </div>
+                    <div class="text-danger opacity-50">
+                        <i class="bi bi-fire display-6"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stat-card success h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">Completed Tasks</div>
+                        <div class="h3 mb-0 font-weight-bold">{{ stats.completed_tasks }}</div>
+                    </div>
+                    <div class="text-success opacity-50">
+                        <i class="bi bi-check-circle display-6"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-3">
+        <div class="card stat-card info h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">Study Hours</div>
+                        <div class="h3 mb-0 font-weight-bold">{{ stats.total_study_hours }}h</div>
+                    </div>
+                    <div class="text-info opacity-50">
+                        <i class="bi bi-clock-history display-6"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Achievements -->
+    <div class="col-lg-8 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary"><i class="bi bi-award me-2"></i>Achievements</h6>
+                <span class="badge bg-success">{{ achievements|length }} earned</span>
+            </div>
+            <div class="card-body">
+                {% if achievements %}
+                <div class="row">
+                    {% for ach in achievements %}
+                    <div class="col-md-6 mb-3">
+                        <div class="d-flex align-items-center p-3 bg-light rounded">
+                            <div class="bg-{{ ach.color }} text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style="width:48px;height:48px;">
+                                <i class="bi {{ ach.icon }} fs-4"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">{{ ach.name }}</h6>
+                                <small class="text-muted">{{ ach.description }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="bi bi-award display-4"></i>
+                    <p class="mt-2">No achievements yet. Start studying and completing tasks!</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Extra Stats & Calendar -->
+    <div class="col-lg-4 mb-4">
+        <div class="card mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Profile Info</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Username</span>
+                        <span class="fw-bold">{{ user.username }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Email</span>
+                        <span class="fw-bold">{{ user.email }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Date of Birth</span>
+                        <span class="fw-bold">{{ user.date_of_birth.strftime('%b %d, %Y') if user.date_of_birth else '-' }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Class / Grade</span>
+                        <span class="fw-bold">{{ user.class_grade or '-' }}</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">More Stats</h6>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Total Tasks</span>
+                        <span class="fw-bold">{{ stats.total_tasks }}</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Average Grade</span>
+                        <span class="fw-bold">{{ stats.avg_grade }}%</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Best Streak</span>
+                        <span class="fw-bold">{{ stats.best_streak }} days</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>Total Grades</span>
+                        <span class="fw-bold">{{ stats.total_grades }}</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        {% if study_calendar %}
+        <div class="card">
+            <div class="card-header bg-white py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Last 30 Days</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-1 justify-content-center">
+                    {% for date_str, studied in study_calendar.items()|sort %}
+                    <div class="rounded study-dot {{ 'studied' if studied else 'rest' }}" title="{{ date_str }}"></div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex justify-content-center align-items-center gap-3 mt-2">
+                    <small class="text-muted"><span class="rounded legend-dot studied me-1"></span>Studied</small>
+                    <small class="text-muted"><span class="rounded legend-dot rest me-1"></span>Rest</small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

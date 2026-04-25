@@ -1,0 +1,224 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Manage Achievements - Student Planner{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="h3 mb-0 text-gray-800"><i class="bi bi-award me-2"></i>Achievements</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAchievementModal">
+        <i class="bi bi-plus-lg me-1"></i>Add Achievement
+    </button>
+</div>
+
+<!-- Achievements Table -->
+<div class="card table-card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h6 class="mb-0"><i class="bi bi-list-check me-2 text-primary"></i>All Achievements</h6>
+        <span class="badge bg-primary badge-admin">{{ achievements|length }} total</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover user-table mb-0" id="achievementsTable">
+                <thead class="bg-light">
+                    <tr>
+                        <th>Icon</th>
+                        <th>Key</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Color</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ach in achievements %}
+                    <tr data-key="{{ ach.key|lower }}" data-name="{{ ach.name|lower }}">
+                        <td>
+                            <div class="bg-{{ ach.color }} text-white achv-icon-preview">
+                                <i class="bi {{ ach.icon }}"></i>
+                            </div>
+                        </td>
+                        <td><code>{{ ach.key }}</code></td>
+                        <td class="fw-semibold">{{ ach.name }}</td>
+                        <td>{{ ach.description }}</td>
+                        <td><span class="badge bg-{{ ach.color }}">{{ ach.color }}</span></td>
+                        <td class="text-end">
+                            <button class="btn btn-outline-primary btn-action me-1 btn-edit-ach"
+                                data-id="{{ ach.id }}"
+                                data-key="{{ ach.key }}"
+                                data-name="{{ ach.name }}"
+                                data-description="{{ ach.description }}"
+                                data-icon="{{ ach.icon }}"
+                                data-color="{{ ach.color }}">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-action btn-delete-ach"
+                                data-id="{{ ach.id }}"
+                                data-name="{{ ach.name }}">
+                                <i class="bi bi-trash-fill"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 mb-2 d-block"></i>
+                            No achievements found
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+</div>
+
+<!-- Add Achievement Modal -->
+<div class="modal fade" id="addAchievementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add Achievement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.admin_add_achievement') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="addKey" class="form-label">Key <span class="text-muted">(unique identifier)</span></label>
+                        <input type="text" class="form-control" id="addKey" name="key" required pattern="[a-z0-9_]+" placeholder="e.g., first_task">
+                        <div class="form-text">Use lowercase letters, numbers, and underscores only.</div>
+                    <div class="mb-3">
+                        <label for="addName" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="addName" name="name" required placeholder="e.g., Getting Started">
+                    </div>
+                    <div class="mb-3">
+                        <label for="addDescription" class="form-label">Description</label>
+                        <input type="text" class="form-control" id="addDescription" name="description" required placeholder="e.g., Add your first task.">
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="addIcon" class="form-label">Icon Class</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-icons"></i></span>
+                                <input type="text" class="form-control" id="addIcon" name="icon" value="bi-trophy" required>
+                            </div>
+                            <div class="form-text">Bootstrap Icons class, e.g. bi-star</div>
+                        <div class="col-6 mb-3">
+                            <label for="addColor" class="form-label">Color</label>
+                            <select class="form-select" id="addColor" name="color">
+                                <option value="primary">Primary</option>
+                                <option value="secondary">Secondary</option>
+                                <option value="success">Success</option>
+                                <option value="danger">Danger</option>
+                                <option value="warning" selected>Warning</option>
+                                <option value="info">Info</option>
+                                <option value="dark">Dark</option>
+                            </select>
+                        </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Add Achievement</button>
+                </div>
+            </form>
+        </div>
+</div>
+
+<!-- Edit Achievement Modal -->
+<div class="modal fade" id="editAchievementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit Achievement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editAchievementForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editKey" class="form-label">Key</label>
+                        <input type="text" class="form-control" id="editKey" name="key" required pattern="[a-z0-9_]+">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editName" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="editName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editDescription" class="form-label">Description</label>
+                        <input type="text" class="form-control" id="editDescription" name="description" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="editIcon" class="form-label">Icon Class</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-icons"></i></span>
+                                <input type="text" class="form-control" id="editIcon" name="icon" required>
+                            </div>
+                        <div class="col-6 mb-3">
+                            <label for="editColor" class="form-label">Color</label>
+                            <select class="form-select" id="editColor" name="color">
+                                <option value="primary">Primary</option>
+                                <option value="secondary">Secondary</option>
+                                <option value="success">Success</option>
+                                <option value="danger">Danger</option>
+                                <option value="warning">Warning</option>
+                                <option value="info">Info</option>
+                                <option value="dark">Dark</option>
+                            </select>
+                        </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save Changes</button>
+                </div>
+            </form>
+        </div>
+</div>
+
+<!-- Delete Achievement Modal -->
+<div class="modal fade" id="deleteAchievementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Delete Achievement</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="deleteAchievementForm">
+                <div class="modal-body">
+                    <p>Are you sure you want to delete <strong id="deleteAchName"></strong>?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-circle-fill me-2"></i>This will permanently remove the achievement. Students who earned it will lose it from their profile.
+                    </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger"><i class="bi bi-trash-fill me-1"></i>Delete</button>
+                </div>
+            </form>
+        </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const editAchModal = new bootstrap.Modal(document.getElementById('editAchievementModal'));
+    const deleteAchModal = new bootstrap.Modal(document.getElementById('deleteAchievementModal'));
+
+    document.getElementById('achievementsTable').addEventListener('click', function(e) {
+        var btn = e.target.closest('.btn-edit-ach, .btn-delete-ach');
+        if (!btn) return;
+
+        var id = btn.getAttribute('data-id');
+
+        if (btn.classList.contains('btn-edit-ach')) {
+            document.getElementById('editKey').value = btn.getAttribute('data-key');
+            document.getElementById('editName').value = btn.getAttribute('data-name');
+            document.getElementById('editDescription').value = btn.getAttribute('data-description');
+            document.getElementById('editIcon').value = btn.getAttribute('data-icon');
+            document.getElementById('editColor').value = btn.getAttribute('data-color');
+document.getElementById('editAchievementForm').action = "{{ url_for('admin.admin_edit_achievement', ach_id=0) }}".replace('/0', '/' + id);
+            editAchModal.show();
+        } else if (btn.classList.contains('btn-delete-ach')) {
+            document.getElementById('deleteAchName').textContent = btn.getAttribute('data-name');
+document.getElementById('deleteAchievementForm').action = "{{ url_for('admin.admin_delete_achievement', ach_id=0) }}".replace('/0', '/' + id);
+            deleteAchModal.show();
+        }
+    });
+</script>
+{% endblock %}
